@@ -16,7 +16,7 @@ CCTV_RE = re.compile(r"^(?:CCTV|央视)", re.I)
 
 def is_wanted(extinf: str) -> bool:
     name = extinf.split(",", 1)[-1].strip() if "," in extinf else ""
-    compact = re.sub(r"\\s+", "", name)
+    compact = re.sub(r"\s+", "", name)
     return bool(CCTV_RE.match(compact) or "卫视" in compact)
 
 def usable_url(line: str) -> bool:
@@ -35,7 +35,7 @@ def usable_url(line: str) -> bool:
         return False
 
 def parse_blocks(text: str):
-    lines = text.replace("\\ufeff", "").splitlines()
+    lines = text.replace("\ufeff", "").splitlines()
     blocks, current = [], []
     for line in lines:
         line = line.strip()
@@ -80,15 +80,15 @@ def main():
 
     output = ['#EXTM3U x-tvg-url="https://live.fanmingming.cn/e.xml"']
     def sort_key(name):
-        return (0 if CCTV_RE.match(re.sub(r"\\s+", "", name)) else 1, name)
+        return (0 if CCTV_RE.match(re.sub(r"\s+", "", name)) else 1, name)
     entries = 0
     for name in sorted(collected, key=sort_key):
         for block in collected[name]:
             output.extend(block)
             entries += 1
 
-    with open("cn_cctv_satellite.m3u8", "w", encoding="utf-8", newline="\\n") as f:
-        f.write("\\n".join(output) + "\\n")
+    with open("cn_cctv_satellite.m3u8", "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(output) + "\n")
     print(f"Published {len(collected)} channel labels and {entries} routes from {successes}/{len(SOURCES)} upstreams.")
 
 if __name__ == "__main__":
