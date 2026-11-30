@@ -1,0 +1,38 @@
+name: Update curated CCTV and satellite TV playlist
+
+on:
+  schedule:
+    # 04:00 Beijing time (UTC+8), every day
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-curated-iptv
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build curated playlist
+        run: python scripts/build_curated.py
+      - name: Commit updated playlist
+        run: |
+          if git diff --quiet -- cn_cctv_satellite.m3u8; then
+            echo "Playlist unchanged; no commit needed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cn_cctv_satellite.m3u8
+          git commit -m "Update curated CCTV and satellite playlist"
+          git push
