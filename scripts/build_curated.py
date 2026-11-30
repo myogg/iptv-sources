@@ -14,6 +14,16 @@ SOURCES = [
 ]
 CCTV_RE = re.compile(r"^(?:CCTV|央视)", re.I)
 
+def canonical_name(name: str) -> str:
+    name = re.sub(r"\s+", "", name.strip())
+    match = re.match(r"^CCTV[-_ ]?(\d{1,2})(\+?)", name, re.I)
+    if match:
+        return f"CCTV-{int(match.group(1))}{match.group(2)}"
+    match = re.match(r"^CCTV[-_ ]?(4K|8K)", name, re.I)
+    if match:
+        return f"CCTV-{match.group(1).upper()}"
+    return re.sub(r"(高清|超高清|超清|标清|FHD|HD)$", "", name, flags=re.I)
+
 def is_wanted(extinf: str) -> bool:
     name = extinf.split(",", 1)[-1].strip() if "," in extinf else ""
     compact = re.sub(r"\s+", "", name)
@@ -49,6 +59,12 @@ def parse_blocks(text: str):
         blocks.append(current)
     return blocks
 
+def rename_extinf(line: str, name: str) -> str:
+    line = re.sub(r'(tvg-name=")[^"]*(")', lambda m: m.group(1) + name + m.group(2), line)
+    if "," in line:
+        line = line.split(",", 1)[0] + "," + name
+    return line
+
 def main():
     collected = defaultdict(list)
     successes = 0
@@ -62,14 +78,17 @@ def main():
             for block in blocks:
                 if not is_wanted(block[0]):
                     continue
-                name = block[0].split(",", 1)[-1].strip()
+                original_name = block[0].split(",", 1)[-1].strip()
+                name = canonical_name(original_name)
                 for index, line in enumerate(block):
                     if not usable_url(line):
                         continue
                     routes = collected[name]
                     if len(routes) >= 3 or any(route[-1] == line for route in routes):
                         continue
-                    routes.append(block[:index + 1])
+                    normalized = block[:index + 1]
+                    normalized[0] = rename_extinf(normalized[0], name)
+                    routes.append(normalized)
         except Exception as exc:
             print(f"WARN: {label} unavailable: {exc}", file=sys.stderr)
 
@@ -80,7 +99,12 @@ def main():
 
     output = ['#EXTM3U x-tvg-url="https://live.fanmingming.cn/e.xml"']
     def sort_key(name):
-        return (0 if CCTV_RE.match(re.sub(r"\s+", "", name)) else 1, name)
+        match = re.match(r"^CCTV-(\d+)(\+?)$", name)
+        if match:
+            return (0, int(match.group(1)), 1 if match.group(2) else 0, name)
+        if name.startswith(("CCTV", "央视")):
+            return (1, 0, 0, name)
+        return (2, 0, 0, name)
     entries = 0
     for name in sorted(collected, key=sort_key):
         for block in collected[name]:
@@ -89,7 +113,7 @@ def main():
 
     with open("cn_cctv_satellite.m3u8", "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(output) + "\n")
-    print(f"Published {len(collected)} channel labels and {entries} routes from {successes}/{len(SOURCES)} upstreams.")
+    print(f"Published {len(collected)} channel names and {entries} routes from {successes}/{len(SOURCES)} upstreams.")
 
 if __name__ == "__main__":
     main()
