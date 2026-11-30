@@ -17,6 +17,7 @@ SOURCES = [
 CCTV_RE = re.compile(r"^(?:CCTV|央视)", re.I)
 TIMEOUT = 8
 MAX_ROUTES = 3
+MAX_CANDIDATES_PER_CHANNEL = 12
 WORKERS = 20
 READ_SIZE = 64 * 1024
 
@@ -138,7 +139,7 @@ def main():
                     if not usable_url(line):
                         continue
                     url_line = line.strip()
-                    if any(item[1] == url_line for item in candidates[name]):
+                    if len(candidates[name]) >= MAX_CANDIDATES_PER_CHANNEL or any(item[1] == url_line for item in candidates[name]):
                         continue
                     normalized = block[:index + 1]
                     normalized[0] = rename_extinf(normalized[0], name)
